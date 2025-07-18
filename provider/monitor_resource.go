@@ -102,6 +102,12 @@ func (r *MonitorResource) Metadata(_ context.Context, req resource.MetadataReque
 // ModifyPlan implements resource.ResourceWithModifyPlan.
 // It includes the CustomizeDiff logic for the params attribute.
 func (r *MonitorResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// Skip custom diff logic during destroy operations (when plan is null)
+	if req.Plan.Raw.IsNull() {
+		tflog.Debug(ctx, "Plan is null (destroy operation), skipping custom diff logic")
+		return
+	}
+
 	// Retrieve the plan and state
 	var plan MonitorResourceModel
 	var state MonitorResourceModel
