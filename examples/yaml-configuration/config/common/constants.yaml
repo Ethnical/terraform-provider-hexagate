@@ -1,0 +1,85 @@
+monitor_ids:
+  ADDRESS_MONITOR: 1
+  EXIT_MERKLE_PROOF_VALIDATION: 2
+  EXPLOIT_CONTRACT: 3
+  STATE_SYNC: 4
+  POLYGON_CHECKPOINT: 5
+  EXPLOIT_TRANSACTION: 6
+  GOVERNANCE_MONITOR: 7
+  TOKEN_DEPEG_MONITOR: 8
+  MALICIOUS_EVENTS_MONITOR: 9
+  NFT_THEFT_MONITOR: 10
+  PHISHING_FAKE_TOKENS: 11
+  ABNORMAL_FUND_FLOW: 12
+  WALLET_FUND_MOVEMENT: 13
+  BALANCE_CHANGED: 14
+  SAMPLE_FUNCTION: 15
+  CONTRACT_EVENTS: 16
+  FUNCTION_CALL: 17
+  TOKEN_HOLDERS: 18
+  PRIVATE_KEY_THEFT_CUSTOM: 19
+  PRIVATE_KEY_THEFT_GENERAL: 20
+  FAKE_TOKEN_CUSTOM: 21
+  PHISHING_CONTRACT: 22
+  KILN_INVARIANT_MONITOR: 23
+  LINEA_INVARIANT_MONITOR: 24
+  SLASHING_CUSTOM: 25
+  FLASH_LOAN_ABNORMAL_TRADE: 26
+  ON_CHAIN_MESSAGE: 27
+  PHISHING_TRANSFERS: 28
+  GOVERNANCE_DRAIN: 29
+  GOVERNANCE_PARTICIPANTS_THREATS: 30
+  SLASHING: 31
+  CONTRACT_MALICIOUS_INITIALIZATION: 32
+  GATE: 33
+  TOKEN_MOVEMENT: 35
+  FUNDOE_WEBHOOK: 36
+  THREAT_FEED_LISTENER: 37
+  MULTI_MONITOR_TRIGGERS: 38
+  POOL_HEALTH_FACTOR: 39
+  PRICE_FLUCTUATION: 40
+  UNISWAP_V3_PRICE: 41
+  UNISWAP_V3_TWAP: 42
+  FRONTEND_COMPROMISE: 43
+  WALLET_POSITIONS: 44
+  TRANSFER_FROM: 45
+  THREAT_POSITION_MONITOR: 46
+  DEBANK_WALLET_UPDATER: 47
+  PORTFOLIO_TVL_CHANGED: 48
+  SOLANA_BALANCE_CHANGED: 49
+  SAFE_MULTISIG_TRANSACTIONS: 50
+  SOLANA_INSTRUCTION_CALL: 51
+  THREAT_ACTIVITY: 52
+  SAFE_FUND_MOVEMENT: 53
+  TOKEN_DEPEG_CUSTOM: 54
+  POSITIONS_REBALANCE: 55
+  SIMULATION_EVENTS_REQUEST: 56
+  HIGH_GAS_FEE: 57
+
+thresholds:
+  INFO: 10
+  LOW: 30
+  MEDIUM: 50
+  HIGH: 70
+  CRITICAL: 90
+
+categories:
+  GOVERNANCE: 1
+  CYBER: 2
+  PHISHING: 3
+  FINANCIAL_TECH: 4
+  CUSTOM: 5
+  INVARIANT: 6
+  MULTI_MONITOR: 7
+
+# Event types determine how often the monitor will trigger an alert.
+# SINGULAR:   Send notifications every time the monitor detects an event. Should be used for events
+#             that are not continuous conditions. For example, SINGULAR should be applied to any
+#             monitor that detects individual contract events.
+# CONTINUOUS: Send notifications once per hour while the monitor is detecting events. Should be
+#             used for conditions that are expected to stay active for some period of time. For
+#             example, CONTINUOUS would be applied to monitors that alert as long as an address's
+#             balance is below a certain threshold.
+event_types:
+  SINGULAR: null
+  CONTINUOUS: 3600

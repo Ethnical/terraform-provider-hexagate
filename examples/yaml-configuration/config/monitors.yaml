@@ -1,0 +1,14 @@
+monitors:
+  treasury_eth_balance_below:
+    template: gatelang
+    description: "Treasury ETH balance below threshold"
+    program: "eth_balance_below.gate"
+    severity: MEDIUM
+    event_type: CONTINUOUS
+    chain_id: ${cfg.treasury_wallet.chain_id}
+    params:
+      target: "${cfg.treasury_wallet.address}"
+      threshold: 1
+    channels:
+      MEDIUM:
+        - notify-slack

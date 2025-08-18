@@ -1,0 +1,12 @@
+channels:
+  notify-slack:
+    id: 5279
+    event_types: null
+    notification_period: null
+    params:
+      include_all: true
+      channel: null
+      username: null
+      fields_to_include: []
+      type: 1
+      identity: "${SLACK_WEBHOOK_URL}"

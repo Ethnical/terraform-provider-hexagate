@@ -1,0 +1,16 @@
+use Balance from hexagate;
+
+// Address to check that it's balance is not below a threshold.
+param target: address;
+
+// Threshold to check that the balance is not below. This expects the threshold to be in ether denomination.
+param threshold: integer;
+
+// Get the balance of the address.
+source balance: integer = Balance { address: target };
+
+// Check if the balance is not below the threshold.
+invariant {
+  description: "Address balance is below threshold",
+  condition: balance >= (threshold * 10**18)
+}
