@@ -2,7 +2,7 @@ terraform {
   required_providers {
     hexagate = {
       source  = "registry.terraform.io/smartcontracts/hexagate"
-      version = "~> 0.3.0"
+      version = "~> 0.4.1"
     }
   }
 }
