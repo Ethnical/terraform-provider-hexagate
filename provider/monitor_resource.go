@@ -50,6 +50,9 @@ type MonitorResourceModel struct {
 	CreatedBy    types.String `tfsdk:"created_by"`
 	CreatedAt    types.String `tfsdk:"created_at"`
 	UpdatedAt    types.String `tfsdk:"updated_at"`
+	Wallets      types.String `tfsdk:"wallets"`
+	EntitiesTags types.String `tfsdk:"entities_tags"`
+	MonitorTags  types.String `tfsdk:"monitor_tags"`
 }
 
 // EntityModel describes an entity in the monitor.
@@ -299,6 +302,18 @@ func (r *MonitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Computed:    true,
 				Description: "The last update timestamp",
 			},
+			"wallets": schema.StringAttribute{
+				Computed:    true,
+				Description: "JSON from API for wallets (read-only).",
+			},
+			"entities_tags": schema.StringAttribute{
+				Computed:    true,
+				Description: "JSON from API for entities_tags (read-only).",
+			},
+			"monitor_tags": schema.StringAttribute{
+				Computed:    true,
+				Description: "JSON from API for monitor_tags (read-only).",
+			},
 		},
 		Blocks: map[string]schema.Block{
 			"entities": schema.ListNestedBlock{
@@ -457,6 +472,23 @@ func (r *MonitorResource) read(ctx context.Context, state *MonitorResourceModel)
 	state.CreatedBy = types.StringValue(monitor.CreatedBy)
 	state.CreatedAt = types.StringValue(monitor.CreatedAt)
 	state.UpdatedAt = types.StringValue(monitor.UpdatedAt)
+
+	// Preserve wallets, entities_tags, monitor_tags as raw JSON strings in state (read-only)
+	if monitor.Wallets != nil {
+		if b, err := json.Marshal(monitor.Wallets); err == nil {
+			state.Wallets = types.StringValue(string(b))
+		}
+	}
+	if monitor.EntitiesTags != nil {
+		if b, err := json.Marshal(monitor.EntitiesTags); err == nil {
+			state.EntitiesTags = types.StringValue(string(b))
+		}
+	}
+	if monitor.MonitorTags != nil {
+		if b, err := json.Marshal(monitor.MonitorTags); err == nil {
+			state.MonitorTags = types.StringValue(string(b))
+		}
+	}
 
 	// Handle entities
 	if monitor.Entities != nil {
@@ -729,11 +761,8 @@ func (r *MonitorResource) ImportState(ctx context.Context, req resource.ImportSt
 // Helper function to convert from the model to the API format
 func monitorFromModel(ctx context.Context, model MonitorResourceModel) map[string]interface{} {
 	monitor := map[string]interface{}{
-		"name":          model.Name.ValueString(),
-		"disabled":      model.Disabled.ValueBool(),
-		"wallets":       []interface{}{},
-		"monitor_tags":  []interface{}{},
-		"entities_tags": []interface{}{},
+		"name":     model.Name.ValueString(),
+		"disabled": model.Disabled.ValueBool(),
 	}
 
 	if !model.ID.IsNull() && model.ID.ValueString() != "" {
@@ -854,6 +883,27 @@ func monitorFromModel(ctx context.Context, model MonitorResourceModel) map[strin
 			return nil
 		}
 		monitor["params"] = params
+	}
+
+	// If wallets/entities_tags/monitor_tags are present in the model (read-only fields populated from previous Read),
+	// include them to avoid accidental clearing in full-replace APIs.
+	if !model.Wallets.IsNull() && !model.Wallets.IsUnknown() && model.Wallets.ValueString() != "" {
+		var w interface{}
+		if err := json.Unmarshal([]byte(model.Wallets.ValueString()), &w); err == nil {
+			monitor["wallets"] = w
+		}
+	}
+	if !model.EntitiesTags.IsNull() && !model.EntitiesTags.IsUnknown() && model.EntitiesTags.ValueString() != "" {
+		var et interface{}
+		if err := json.Unmarshal([]byte(model.EntitiesTags.ValueString()), &et); err == nil {
+			monitor["entities_tags"] = et
+		}
+	}
+	if !model.MonitorTags.IsNull() && !model.MonitorTags.IsUnknown() && model.MonitorTags.ValueString() != "" {
+		var mt interface{}
+		if err := json.Unmarshal([]byte(model.MonitorTags.ValueString()), &mt); err == nil {
+			monitor["monitor_tags"] = mt
+		}
 	}
 
 	return monitor

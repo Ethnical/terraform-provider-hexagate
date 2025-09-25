@@ -23,7 +23,9 @@ type Monitor struct {
 	UpdatedAt    string                 `json:"updated_at,omitempty"`
 	Disabled     bool                   `json:"disabled,omitempty"`
 	Entities     []interface{}          `json:"entities,omitempty"`
-	MonitorTags  []string               `json:"monitor_tags,omitempty"`
+	Wallets      []interface{}          `json:"wallets,omitempty"`
+	EntitiesTags []interface{}          `json:"entities_tags,omitempty"`
+	MonitorTags  interface{}            `json:"monitor_tags,omitempty"`
 	MonitorRules []interface{}          `json:"monitor_rules"`
 	Params       map[string]interface{} `json:"params,omitempty"`
 }
