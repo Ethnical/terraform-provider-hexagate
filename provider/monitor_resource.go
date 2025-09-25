@@ -708,6 +708,27 @@ func (r *MonitorResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
+	// Pre-update GET and merge unmanaged fields from server
+	serverMonitor, err := r.client.HexagateClient.GetMonitor(id)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Error Reading Current Monitor",
+			fmt.Sprintf("Could not read current monitor ID %d: %s", id, err),
+		)
+		return
+	}
+	if serverMonitor != nil {
+		if serverMonitor.Wallets != nil {
+			monitor["wallets"] = serverMonitor.Wallets
+		}
+		if serverMonitor.EntitiesTags != nil {
+			monitor["entities_tags"] = serverMonitor.EntitiesTags
+		}
+		if serverMonitor.MonitorTags != nil {
+			monitor["monitor_tags"] = serverMonitor.MonitorTags
+		}
+	}
+
 	if err := r.client.HexagateClient.UpdateMonitor(id, monitor); err != nil {
 		resp.Diagnostics.AddError(
 			"Error Updating Monitor",
