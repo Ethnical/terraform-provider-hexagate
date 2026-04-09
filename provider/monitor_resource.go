@@ -7,6 +7,7 @@ import (
 	"log"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -258,6 +259,42 @@ func compareJSONValues(planValue, stateValue interface{}) bool {
 	return false
 }
 
+// preservePlanParamsIfSubset returns the planned params if they are a semantic
+// subset of the API response (i.e., the API only added default fields like
+// any_token_amount, time_range). This prevents Terraform's "Provider produced
+// inconsistent result after apply" error.
+func preservePlanParamsIfSubset(planned, fromAPI types.String) types.String {
+	if planned.IsNull() || planned.IsUnknown() || fromAPI.IsNull() {
+		return fromAPI
+	}
+	planStr := planned.ValueString()
+	apiStr := fromAPI.ValueString()
+	if planStr == apiStr {
+		return fromAPI
+	}
+	var planData, apiData interface{}
+	if json.Unmarshal([]byte(planStr), &planData) != nil ||
+		json.Unmarshal([]byte(apiStr), &apiData) != nil {
+		return fromAPI
+	}
+	if compareJSONValues(planData, apiData) {
+		return planned
+	}
+	return fromAPI
+}
+
+// preservePlanEntitiesIfCaseOnly returns planned entities if the only difference
+// is letter casing (the Hexagate API lowercases Ethereum addresses).
+func preservePlanEntitiesIfCaseOnly(planned, fromAPI types.List) types.List {
+	if planned.IsNull() || planned.IsUnknown() || fromAPI.IsNull() {
+		return fromAPI
+	}
+	if strings.EqualFold(planned.String(), fromAPI.String()) {
+		return planned
+	}
+	return fromAPI
+}
+
 // Schema defines the schema for the resource.
 func (r *MonitorResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
@@ -293,26 +330,44 @@ func (r *MonitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"created_by": schema.StringAttribute{
 				Computed:    true,
 				Description: "The creator of the monitor",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"created_at": schema.StringAttribute{
 				Computed:    true,
 				Description: "The creation timestamp",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"updated_at": schema.StringAttribute{
 				Computed:    true,
 				Description: "The last update timestamp",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"wallets": schema.StringAttribute{
 				Computed:    true,
 				Description: "JSON from API for wallets (read-only).",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"entities_tags": schema.StringAttribute{
 				Computed:    true,
 				Description: "JSON from API for entities_tags (read-only).",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"monitor_tags": schema.StringAttribute{
 				Computed:    true,
 				Description: "JSON from API for monitor_tags (read-only).",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -408,16 +463,31 @@ func (r *MonitorResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
+	plannedParams := plan.Params
+	plannedEntities := plan.Entities
+
 	plan.ID = types.StringValue(strconv.Itoa(result.ID))
 
-	// Read the response into the state
+	// Initialize server-managed fields so they are known (not unknown)
+	if plan.Wallets.IsUnknown() {
+		plan.Wallets = types.StringValue("[]")
+	}
+	if plan.EntitiesTags.IsUnknown() {
+		plan.EntitiesTags = types.StringValue("[]")
+	}
+	if plan.MonitorTags.IsUnknown() {
+		plan.MonitorTags = types.StringValue("[]")
+	}
+
 	diags = r.read(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	// Set state to fully populated data
+	plan.Params = preservePlanParamsIfSubset(plannedParams, plan.Params)
+	plan.Entities = preservePlanEntitiesIfCaseOnly(plannedEntities, plan.Entities)
+
 	diags = resp.State.Set(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 }
@@ -473,32 +543,49 @@ func (r *MonitorResource) read(ctx context.Context, state *MonitorResourceModel)
 	state.CreatedAt = types.StringValue(monitor.CreatedAt)
 	state.UpdatedAt = types.StringValue(monitor.UpdatedAt)
 
-	// Preserve wallets, entities_tags, monitor_tags as raw JSON strings in state (read-only)
+	// Default to "[]" when nil so UseStateForUnknown can preserve the value
 	if monitor.Wallets != nil {
 		if b, err := json.Marshal(monitor.Wallets); err == nil {
 			state.Wallets = types.StringValue(string(b))
 		}
+	} else {
+		state.Wallets = types.StringValue("[]")
 	}
 	if monitor.EntitiesTags != nil {
 		if b, err := json.Marshal(monitor.EntitiesTags); err == nil {
 			state.EntitiesTags = types.StringValue(string(b))
 		}
+	} else {
+		state.EntitiesTags = types.StringValue("[]")
 	}
 	if monitor.MonitorTags != nil {
 		if b, err := json.Marshal(monitor.MonitorTags); err == nil {
 			state.MonitorTags = types.StringValue(string(b))
 		}
+	} else {
+		state.MonitorTags = types.StringValue("[]")
 	}
 
-	// Handle entities
+	// Handle entities — preserve existing state casing for addresses
+	var existingEntities []EntityModel
+	if !state.Entities.IsNull() && !state.Entities.IsUnknown() {
+		state.Entities.ElementsAs(ctx, &existingEntities, false)
+	}
 	if monitor.Entities != nil {
 		entities := make([]EntityModel, len(monitor.Entities))
 		for i, e := range monitor.Entities {
 			entityMap := e.(map[string]interface{})
 			params, _ := json.Marshal(entityMap["params"])
+			apiParams := string(params)
+			finalParams := apiParams
+			if i < len(existingEntities) && !existingEntities[i].Params.IsNull() {
+				if strings.EqualFold(existingEntities[i].Params.ValueString(), apiParams) {
+					finalParams = existingEntities[i].Params.ValueString()
+				}
+			}
 			entities[i] = EntityModel{
 				EntityType: types.Int64Value(int64(entityMap["entity_type"].(float64))),
-				Params:     types.StringValue(string(params)),
+				Params:     types.StringValue(finalParams),
 			}
 		}
 		state.Entities, diags = types.ListValueFrom(ctx, types.ObjectType{
@@ -737,14 +824,18 @@ func (r *MonitorResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	// Read the response into the state
+	plannedParams := plan.Params
+	plannedEntities := plan.Entities
+
 	diags = r.read(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	// Set state to fully populated data
+	plan.Params = preservePlanParamsIfSubset(plannedParams, plan.Params)
+	plan.Entities = preservePlanEntitiesIfCaseOnly(plannedEntities, plan.Entities)
+
 	diags = resp.State.Set(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 }
