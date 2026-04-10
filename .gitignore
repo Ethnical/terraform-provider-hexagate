@@ -1,1 +1,7 @@
 dist/
+terraform-provider-hexagate
+test-fix/
+*.tfvars
+terraform.tfstate*
+.terraform/
+.terraform.lock.hcl
